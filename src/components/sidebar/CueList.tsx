@@ -1,5 +1,5 @@
 import { Cue, TargetNumber } from 'eos-console';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import CueListItem from './CueListItem';
 
 interface CueListProps {
@@ -23,13 +23,30 @@ function CueList({
     onTriggerEditCue,
     onTriggerGoToCue,
 }: CueListProps) {
+    const [notedOnly, setNotedOnly] = useState(false);
+
     if (!showParts) {
         cues = cues.filter((cue) => cue.cuePartIndex === null);
     }
 
+    const notedCount = cues.filter((cue) => !!cue.notes?.trim()).length;
+
+    if (notedOnly) {
+        // Keep the cue being edited visible even if its note is empty
+        cues = cues.filter(
+            (cue) =>
+                !!cue.notes?.trim() ||
+                (!!editingCueNumber && cue.targetNumber === editingCueNumber),
+        );
+    }
+
     const containerRef = useRef<HTMLDivElement>(null);
 
-    const scrollToCue = (cueNumber: TargetNumber) => {
+    // Tracks the filter state at the last scroll, so toggling it jumps
+    // straight to the focused cue instead of animating across the list
+    const lastNotedOnlyRef = useRef(notedOnly);
+
+    const scrollToCue = (cueNumber: TargetNumber, instant = false) => {
         if (!containerRef.current) {
             return;
         }
@@ -53,15 +70,18 @@ function CueList({
 
         containerRef.current?.scrollTo({
             top,
-            behavior: 'smooth',
+            behavior: instant ? 'auto' : 'smooth',
         });
     };
 
     useEffect(() => {
+        const filterToggled = lastNotedOnlyRef.current !== notedOnly;
+        lastNotedOnlyRef.current = notedOnly;
+
         if (focusCueNumber) {
-            scrollToCue(focusCueNumber);
+            scrollToCue(focusCueNumber, filterToggled);
         }
-    }, [focusCueNumber, cues]);
+    }, [focusCueNumber, cues, notedOnly]);
 
     const cueComponents = cues.map((cue, i) => (
         <CueListItem
@@ -82,11 +102,22 @@ function CueList({
     ));
 
     return (
-        <div
-            className='max-h-full min-w-full max-w-full overflow-y-scroll scrollbar-hidden'
-            ref={containerRef}
-        >
-            {cueComponents}
+        <div className='flex max-h-full min-w-full max-w-full flex-col gap-2'>
+            <button
+                className={`shrink-0 px-3 py-1 text-sm ${
+                    notedOnly ? 'bg-neutral-600' : 'bg-neutral-900'
+                }`}
+                aria-pressed={notedOnly}
+                onClick={() => setNotedOnly(!notedOnly)}
+            >
+                Show Notes Only ({notedCount})
+            </button>
+            <div
+                className='scrollbar-hidden min-h-0 grow overflow-y-scroll'
+                ref={containerRef}
+            >
+                {cueComponents}
+            </div>
         </div>
     );
 }

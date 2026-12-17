@@ -28,6 +28,9 @@ export type ContextBridgeApi = {
 
     goToCue: (cueNumber: string) => void;
 
+    /** Shows a save dialog and writes the CSV; resolves false if cancelled */
+    exportNotesCsv: (csv: string, defaultFileName: string) => Promise<boolean>;
+
     startDiscovery: () => void;
 
     stopDiscovery: () => void;
@@ -85,6 +88,9 @@ const exposedApi: ContextBridgeApi = {
     getPendingCue: async () => ipcRenderer.invoke('console:get-pending-cue'),
 
     goToCue: (cueNumber) => ipcRenderer.send('console:go-to-cue', cueNumber),
+
+    exportNotesCsv: (csv, defaultFileName) =>
+        ipcRenderer.invoke('notes:export-csv', csv, defaultFileName),
 
     startDiscovery: () => ipcRenderer.send('discovery:start'),
 

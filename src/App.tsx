@@ -1,9 +1,11 @@
 import { Cue, EosConnectionState, TargetNumber } from 'eos-console';
 import { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
 import AppToaster from './AppToaster';
 import CueNoteMain from './components/CueNoteMain';
 import TitleBar from './components/TitleBar';
 import ConsoleConnectionCard from './components/connect/ConsoleConnectionCard';
+import { buildNotesCsv } from './export-notes';
 import { RemoveEventListenerFunc } from './preload';
 
 function App() {
@@ -151,6 +153,25 @@ function App() {
         };
     }, []);
 
+    const exportNotes = async () => {
+        const date = new Date().toISOString().slice(0, 10);
+        const baseName = (showName || 'CueNote').replace(/[\\/:*?"<>|]/g, '_');
+
+        try {
+            const saved = await window.api.exportNotesCsv(
+                buildNotesCsv(cues),
+                `${baseName} Notes ${date}.csv`,
+            );
+
+            if (saved) {
+                toast.success('Notes exported');
+            }
+        } catch (err) {
+            console.error(err);
+            toast.error('Failed to export notes');
+        }
+    };
+
     const isMac = navigator.platform.includes('Mac');
 
     return (
@@ -161,6 +182,11 @@ function App() {
                     onTriggerDisconnect={
                         connectionState === 'connected' && !syncing
                             ? window.api.disconnectConsole
+                            : undefined
+                    }
+                    onTriggerExportNotes={
+                        connectionState === 'connected' && !syncing
+                            ? exportNotes
                             : undefined
                     }
                     title={showName ?? 'CueNote'}

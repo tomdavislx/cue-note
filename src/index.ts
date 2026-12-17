@@ -1,4 +1,5 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { writeFile } from 'fs/promises';
 import {
     EosConsole,
     EosCueIdentifier,
@@ -218,6 +219,26 @@ ipcMain.on(
         ]);
     },
 );
+
+ipcMain.handle('notes:export-csv', async (_event, ...[csv, defaultFileName]) => {
+    const options: Electron.SaveDialogOptions = {
+        defaultPath: defaultFileName,
+        filters: [{ name: 'CSV', extensions: ['csv'] }],
+    };
+
+    const { canceled, filePath } = mainWindow
+        ? await dialog.showSaveDialog(mainWindow, options)
+        : await dialog.showSaveDialog(options);
+
+    if (canceled || !filePath) {
+        return false;
+    }
+
+    // Prefix a UTF-8 BOM so Excel detects the encoding
+    await writeFile(filePath, `\uFEFF${csv}`, 'utf8');
+
+    return true;
+});
 
 ipcMain.on('discovery:start', () => {
     console.log('starting discovery');
